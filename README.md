@@ -47,6 +47,28 @@ Supported browser values are `chrome`, `firefox`, and `edge`. WebDriver sessions
 
 The Cucumber runner is [CucumberSuite.java](src/test/java/com/salmon/test/CucumberSuite.java). Its sample AUT features are under [src/test/resources/features](src/test/resources/features); replace their target-specific steps and assertions for the application being tested.
 
+### SecureBank smoke pipeline
+
+The manually dispatched **Smoke** workflow runs the two `@securebank-smoke` browser scenarios against the QA Playground SecureBank demo: full-access sign-in and locked-account rejection. It runs Chrome headlessly, retains raw workflow artifacts privately, and publishes only sanitized, attachment-free Allure output to GitHub Pages when dispatched from `master`.
+
+Before dispatching the workflow:
+
+1. Define these Actions repository variables: `SALMON_SITE_URL`, `SALMON_BANK_USERNAME`, `SALMON_BANK_PASSWORD`, and `SALMON_BANK_LOCKED_USERNAME`. The demo site publicly lists the test accounts, so these values do not need to be secrets.
+2. In repository **Settings > Pages**, set the source to **GitHub Actions**.
+3. Merge the workflow to the default `master` branch. In **Actions > Smoke**, select `master` and choose **Run workflow**. Runs dispatched from another branch execute tests but do not publish a public report.
+
+For local runs, supply the same values through environment variables (the framework also accepts its usual `-Dsite.url=...` system-property overrides) and run:
+
+```sh
+bash ./mvnw --batch-mode -Dtest=CucumberSuite -Dcucumber.filter.tags=@securebank-smoke test
+```
+
+On Windows, use `mvnw.cmd` and quote the Cucumber tag argument if PowerShell interprets `@`:
+
+```powershell
+.\mvnw.cmd --batch-mode -Dtest=CucumberSuite "-Dcucumber.filter.tags=@securebank-smoke" test
+```
+
 ## Stack
 
 - Java 25 bytecode baseline and runtime

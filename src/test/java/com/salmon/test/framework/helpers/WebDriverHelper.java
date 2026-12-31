@@ -25,17 +25,33 @@ public final class WebDriverHelper {
         }
 
         String browser = LoadProperties.getProperty("browser", "chrome");
+        boolean headless = isHeadlessModeEnabled();
         WebDriver driver;
         switch (browser.toLowerCase(java.util.Locale.ROOT)) {
-            case "chrome":
-                driver = new ChromeDriver(new ChromeOptions());
+            case "chrome": {
+                ChromeOptions options = new ChromeOptions();
+                if (headless) {
+                    options.addArguments("--headless=new");
+                }
+                driver = new ChromeDriver(options);
                 break;
-            case "firefox":
-                driver = new FirefoxDriver(new FirefoxOptions());
+            }
+            case "firefox": {
+                FirefoxOptions options = new FirefoxOptions();
+                if (headless) {
+                    options.addArguments("-headless");
+                }
+                driver = new FirefoxDriver(options);
                 break;
-            case "edge":
-                driver = new EdgeDriver(new EdgeOptions());
+            }
+            case "edge": {
+                EdgeOptions options = new EdgeOptions();
+                if (headless) {
+                    options.addArguments("--headless=new");
+                }
+                driver = new EdgeDriver(options);
                 break;
+            }
             default:
                 throw new IllegalArgumentException("Unsupported browser: " + browser);
         }
@@ -49,6 +65,17 @@ public final class WebDriverHelper {
         }
         LOG.info("Started {} browser for scenario thread {}", browser, Thread.currentThread().getName());
         return driver;
+    }
+
+    private static boolean isHeadlessModeEnabled() {
+        String value = LoadProperties.getProperty("browser.headless", "false").trim();
+        if ("true".equalsIgnoreCase(value)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(value)) {
+            return false;
+        }
+        throw new IllegalArgumentException("browser.headless must be set to true or false.");
     }
 
     public static WebDriver getWebDriver() {

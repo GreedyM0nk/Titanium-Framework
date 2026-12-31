@@ -7,11 +7,13 @@ from pathlib import Path
 
 SENSITIVE_KEY = re.compile(
     r"password|passwd|secret|token|authorization|cookie|email|phone|address|"
-    r"username|login|request|response|payload|body|query",
+    r"username|login|request|response|payload|body|query|host|thread|gherkin_uri",
     re.IGNORECASE,
 )
 EMAIL = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE)
 URL = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
+FILE_URL = re.compile(r"\bfile:\S+", re.IGNORECASE)
+RUNNER_LABEL = re.compile(r"\b(host|thread):(\S+)(?:\s+\2)?", re.IGNORECASE)
 BEARER = re.compile(r"\bBearer\s+\S+", re.IGNORECASE)
 INLINE_SECRET = re.compile(
     r"\b(password|passwd|secret|token|authorization|cookie)\b(?:\s*[:=]\s*|\s+)"
@@ -22,19 +24,30 @@ TEXT_EXTENSIONS = {".csv", ".html", ".json", ".txt", ".xml"}
 
 
 def sanitize_text(value):
+    value = RUNNER_LABEL.sub(lambda match: f"{match.group(1)}:[REDACTED]", value)
     value = BEARER.sub("Bearer [REDACTED]", value)
     value = INLINE_SECRET.sub(lambda match: f"{match.group(1)}=[REDACTED]", value)
     value = EMAIL.sub("[REDACTED_EMAIL]", value)
-    return URL.sub("[REDACTED_URL]", value)
+    value = URL.sub("[REDACTED_URL]", value)
+    return FILE_URL.sub("[REDACTED_FILE_URL]", value)
 
 
 def sanitize_json(value):
     if isinstance(value, dict):
+        label_name = value.get("name")
+        redact_label_value = isinstance(label_name, str) and label_name.lower() in {
+            "host",
+            "thread",
+            "gherkin_uri",
+        }
         sanitized = {}
         for key, item in value.items():
             if key.lower() == "attachments":
                 continue
-            sanitized[key] = "[REDACTED]" if SENSITIVE_KEY.search(key) else sanitize_json(item)
+            if redact_label_value and key.lower() == "value":
+                sanitized[key] = "[REDACTED]"
+            else:
+                sanitized[key] = "[REDACTED]" if SENSITIVE_KEY.search(key) else sanitize_json(item)
         return sanitized
     if isinstance(value, list):
         return [sanitize_json(item) for item in value]
