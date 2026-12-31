@@ -1,0 +1,76 @@
+name: Java CI and Allure report
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['25']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Run unit tests
+        run: bash ./mvnw --batch-mode verify
+      - name: Run Cucumber smoke scenario
+        run: bash ./mvnw --batch-mode -Dtest=CucumberSuite -Dcucumber.filter.tags=@framework-smoke test
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: salmon-test-output-${{ matrix.java }}
+          path: |
+            target/allure-results/
+            target/cucumber-report/
+            target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish-report:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - uses: actions/download-artifact@v6
+        with:
+          name: salmon-test-output-25
+          path: target/test-output
+      - name: Generate Allure report
+        run: |
+          npm ci
+          npx allure generate target/test-output/allure-results --output target/allure-report --clean
+      - name: Sanitize public report
+        run: python .github/scripts/sanitize-allure-report.py target/allure-report target/public-allure-report
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: target/public-allure-report
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

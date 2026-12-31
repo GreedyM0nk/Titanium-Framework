@@ -1,10 +1,8 @@
 package com.salmon.test.framework;
 
 import com.salmon.test.framework.helpers.WebDriverHelper;
-import lombok.Getter;
 import org.openqa.selenium.*;
 import org.openqa.selenium.interactions.Actions;
-import org.openqa.selenium.support.ui.ExpectedCondition;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.slf4j.Logger;
@@ -13,54 +11,44 @@ import org.slf4j.LoggerFactory;
 import java.time.Duration;
 
 public class PageObject {
-    @Getter
     protected WebDriverWait wait;
-    @Getter
     protected WebDriver webDriver;
 
     private static final long DRIVER_WAIT_TIME = 10;
     private static final Logger LOG = LoggerFactory.getLogger(PageObject.class);
 
     public PageObject() {
-        this.webDriver = WebDriverHelper.getWebDriver();
-        this.wait = new WebDriverWait(webDriver, Duration.ofSeconds(DRIVER_WAIT_TIME));
     }
 
     public String getCurrentUrl() {
-        return webDriver.getCurrentUrl();
+        return getWebDriver().getCurrentUrl();
     }
 
     public String getCurrentPageTitle() {
         return getWebDriver().getTitle();
     }
 
+    protected WebDriver getWebDriver() {
+        if (webDriver == null) {
+            webDriver = WebDriverHelper.getWebDriver();
+        }
+        return webDriver;
+    }
+
+    protected WebDriverWait getWait() {
+        if (wait == null) {
+            wait = new WebDriverWait(getWebDriver(), Duration.ofSeconds(DRIVER_WAIT_TIME));
+        }
+        return wait;
+    }
+
     public WebElement waitForExpectedElement(final By by) {
-        return wait.until(visibilityOfElementLocated(by));
+        return getWait().until(ExpectedConditions.visibilityOfElementLocated(by));
     }
 
     public WebElement waitForExpectedElement(final By by, long waitTimeInSeconds) {
-        try {
-            WebDriverWait customWait = new WebDriverWait(webDriver, Duration.ofSeconds(waitTimeInSeconds));
-            return customWait.until(visibilityOfElementLocated(by));
-        } catch (NoSuchElementException | TimeoutException e) {
-            LOG.info(e.getMessage());
-            return null;
-        }
-    }
-
-    protected ExpectedCondition<WebElement> visibilityOfElementLocated(final By by) {
-        return new ExpectedCondition<WebElement>() {
-            @Override
-            public WebElement apply(WebDriver driver) {
-                try {
-                    Thread.sleep(500);
-                } catch (InterruptedException e) {
-                    LOG.error(e.getMessage());
-                }
-                WebElement element = driver.findElement(by);
-                return element.isDisplayed() ? element : null;
-            }
-        };
+        WebDriverWait customWait = new WebDriverWait(getWebDriver(), Duration.ofSeconds(waitTimeInSeconds));
+        return customWait.until(ExpectedConditions.visibilityOfElementLocated(by));
     }
 
     protected boolean isElementPresent(final By by) {
@@ -86,32 +74,33 @@ public class PageObject {
     }
 
     public WebDriver getBrowserByPageTitle(String pageTitle) {
-        for (String windowHandle : webDriver.getWindowHandles()) {
-            webDriver = webDriver.switchTo().window(windowHandle);
-            if (pageTitle.equalsIgnoreCase(webDriver.getTitle())) {
-                return webDriver;
+        for (String windowHandle : getWebDriver().getWindowHandles()) {
+            WebDriver candidate = getWebDriver().switchTo().window(windowHandle);
+            if (pageTitle.equalsIgnoreCase(candidate.getTitle())) {
+                webDriver = candidate;
+                return candidate;
             }
         }
-        return null;
+        throw new NoSuchWindowException("No browser window has the title: " + pageTitle);
     }
 
     public void navigateToPreviousPageUsingBrowserBackButton() {
-        webDriver.navigate().back();
+        getWebDriver().navigate().back();
     }
 
     public void clickWithinElementWithXYCoordinates(WebElement webElement, int x, int y) {
-        Actions builder = new Actions(webDriver);
+        Actions builder = new Actions(getWebDriver());
         builder.moveToElement(webElement, x, y).click().perform();
     }
 
     public String getElementByTagNameWithJSExecutor(String tagName) {
-        return ((JavascriptExecutor) webDriver)
+        return ((JavascriptExecutor) getWebDriver())
                 .executeScript("return window.getComputedStyle(document.getElementsByTagName('" + tagName + "')[0]);")
                 .toString();
     }
 
     public String getElementByQueryJSExecutor(String cssSelector) {
-        return ((JavascriptExecutor) webDriver)
+        return ((JavascriptExecutor) getWebDriver())
                 .executeScript("return window.getComputedStyle(document.querySelector('" + cssSelector + "'));")
                 .toString();
     }

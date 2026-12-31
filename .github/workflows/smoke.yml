@@ -1,0 +1,77 @@
+name: Smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      SALMON_SITE_URL: ${{ vars.SALMON_SITE_URL }}
+      SALMON_BANK_USERNAME: ${{ vars.SALMON_BANK_USERNAME }}
+      SALMON_BANK_PASSWORD: ${{ vars.SALMON_BANK_PASSWORD }}
+      SALMON_BANK_LOCKED_USERNAME: ${{ vars.SALMON_BANK_LOCKED_USERNAME }}
+      SALMON_BROWSER: chrome
+      SALMON_BROWSER_HEADLESS: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Test Allure sanitizer
+        run: python .github/scripts/test_sanitize_allure_report.py
+      - name: Verify framework tests
+        run: bash ./mvnw --batch-mode clean verify
+      - name: Run SecureBank scenarios
+        run: bash ./mvnw --batch-mode -Dtest=CucumberSuite -Dcucumber.filter.tags=@securebank-smoke test
+      - name: Upload raw test results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: securebank-smoke-results
+          path: |
+            target/allure-results/
+            target/cucumber-report/
+            target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish-report:
+    needs: smoke
+    if: github.ref == 'refs/heads/master' && needs.smoke.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - uses: actions/download-artifact@v6
+        with:
+          name: securebank-smoke-results
+          path: target/test-output
+      - name: Generate Allure report
+        run: |
+          npm ci
+          npx allure generate target/test-output/allure-results --output target/allure-report --clean
+      - name: Sanitize public report
+        run: python .github/scripts/sanitize-allure-report.py target/allure-report target/public-allure-report
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: target/public-allure-report
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

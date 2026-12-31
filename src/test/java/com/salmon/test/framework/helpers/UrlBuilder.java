@@ -3,8 +3,8 @@ package com.salmon.test.framework.helpers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.net.MalformedURLException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 
 /**
@@ -13,42 +13,12 @@ import java.net.URL;
  */
 public class UrlBuilder {
     private static final Logger LOG = LoggerFactory.getLogger(UrlBuilder.class);
-    private static final String RUN_CONFIG_PROPERTIES = "environment.properties";
-    private static URL basePath;
-    private static URL apiUrl;
-
-    // Static block to initialize URLs from properties
-    static {
-        try {
-            LoadProperties.loadRunConfigProps(RUN_CONFIG_PROPERTIES);
-            String siteUrl = LoadProperties.getRunProps().getProperty("site.url");
-            String apiUrlStr = LoadProperties.getRunProps().getProperty("api.url");
-
-            if (siteUrl != null && !siteUrl.isEmpty()) {
-                basePath = URI.create(siteUrl).toURL(); // Avoid deprecated URL(String)
-            } else {
-                LOG.error("site.url property is missing or empty in environment.properties");
-            }
-            if (apiUrlStr != null && !apiUrlStr.isEmpty()) {
-                apiUrl = URI.create(apiUrlStr).toURL(); // Avoid deprecated URL(String)
-            } else {
-                LOG.error("api.url property is missing or empty in environment.properties");
-            }
-        } catch (IllegalArgumentException | MalformedURLException e) {
-            LOG.error("Malformed URL in environment.properties: {}", e.getMessage());
-        }
-    }
 
     /**
      * Navigates the WebDriver to the home page using the site.url property.
      */
     public static void startAtHomePage() {
-        String url = getUrl("site.url");
-        if (url != null && !url.isEmpty()) {
-            WebDriverHelper.getWebDriver().navigate().to(url);
-        } else {
-            LOG.error("site.url property is missing or empty in environment.properties");
-        }
+        WebDriverHelper.getWebDriver().navigate().to(requiredBaseUri("site.url").toString());
     }
 
     /**
@@ -65,13 +35,7 @@ public class UrlBuilder {
      * @return the base site URI, or null if not configured
      */
     public static URI getBasePathURI() {
-        String siteUrl = LoadProperties.getRunProps().getProperty("site.url");
-        if (siteUrl != null && !siteUrl.isEmpty()) {
-            return URI.create(siteUrl);
-        } else {
-            LOG.error("site.url property is missing or empty in environment.properties");
-            return null;
-        }
+        return requiredBaseUri("site.url");
     }
 
     /**
@@ -80,9 +44,9 @@ public class UrlBuilder {
      * @return the property value, or null if missing
      */
     public static String getUrl(String applicationUrl) {
-        String value = LoadProperties.getRunProps().getProperty(applicationUrl);
+        String value = LoadProperties.getProperty(applicationUrl, null);
         if (value == null || value.isEmpty()) {
-            LOG.error("{} property is missing or empty in environment.properties", applicationUrl);
+            LOG.warn("{} property is missing or empty in environment.properties", applicationUrl);
         }
         return value;
     }
@@ -93,17 +57,7 @@ public class UrlBuilder {
      * @return the full API URL
      */
     public static URL createApiUrl(String endpoint) {
-        try {
-            if (apiUrl == null) {
-                throw new IllegalStateException("api.url property is missing in environment.properties");
-            }
-            // Build the new URL using URI for safety
-            URI baseApiUri = apiUrl.toURI();
-            URI endpointUri = baseApiUri.resolve(endpoint);
-            return endpointUri.toURL();
-        } catch (Exception e) {
-            throw new RuntimeException("Malformed API endpoint URL: " + endpoint, e);
-        }
+        return resolveUrl("api.url", endpoint);
     }
 
     /**
@@ -113,15 +67,33 @@ public class UrlBuilder {
      */
     public static URL createUrl(String path) {
         try {
-            if (basePath == null) {
-                throw new IllegalStateException("site.url property is missing in environment.properties");
+            return requiredBaseUri("site.url").resolve(path).toURL();
+        } catch (IllegalArgumentException | java.net.MalformedURLException e) {
+            throw new IllegalArgumentException("Invalid site path URL: " + path, e);
+        }
+    }
+
+    private static URL resolveUrl(String baseProperty, String endpoint) {
+        try {
+            return requiredBaseUri(baseProperty).resolve(endpoint).toURL();
+        } catch (IllegalArgumentException | java.net.MalformedURLException e) {
+            throw new IllegalArgumentException("Invalid URL for endpoint: " + endpoint, e);
+        }
+    }
+
+    private static URI requiredBaseUri(String property) {
+        String value = LoadProperties.getProperty(property, null);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException("Required URL property is missing: " + property);
+        }
+        try {
+            URI uri = new URI(value);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) && !"http".equalsIgnoreCase(uri.getScheme())) {
+                throw new IllegalArgumentException("URL property must use HTTP or HTTPS: " + property);
             }
-            // Build the new URL using URI for safety
-            URI baseSiteUri = basePath.toURI();
-            URI pathUri = baseSiteUri.resolve(path);
-            return pathUri.toURL();
-        } catch (Exception e) {
-            throw new RuntimeException("Malformed site path URL: " + path, e);
+            return uri;
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Invalid URL property: " + property, e);
         }
     }
 }
