@@ -45,10 +45,7 @@ public final class WebDriverHelper {
                 break;
             }
             case "edge": {
-                EdgeOptions options = new EdgeOptions();
-                if (headless) {
-                    options.addArguments("--headless=new");
-                }
+                EdgeOptions options = createEdgeOptions(headless, isLinux());
                 driver = new EdgeDriver(options);
                 break;
             }
@@ -65,6 +62,21 @@ public final class WebDriverHelper {
         }
         LOG.info("Started {} browser for scenario thread {}", browser, Thread.currentThread().getName());
         return driver;
+    }
+
+    static EdgeOptions createEdgeOptions(boolean headless, boolean linux) {
+        EdgeOptions options = new EdgeOptions();
+        if (headless) {
+            options.addArguments("--headless=new");
+            if (linux) {
+                options.addArguments("--no-sandbox", "--disable-dev-shm-usage");
+            }
+        }
+        return options;
+    }
+
+    private static boolean isLinux() {
+        return System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).contains("linux");
     }
 
     private static boolean isHeadlessModeEnabled() {
