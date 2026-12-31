@@ -49,13 +49,16 @@ The Cucumber runner is [CucumberSuite.java](src/test/java/com/salmon/test/Cucumb
 
 ### SecureBank smoke pipeline
 
-The manually dispatched **Smoke** workflow runs the two `@securebank-smoke` browser scenarios against the QA Playground SecureBank demo: full-access sign-in and locked-account rejection. It runs Chrome headlessly, retains raw workflow artifacts privately, and publishes only sanitized, attachment-free Allure output to GitHub Pages when dispatched from `master`.
+The manually dispatched **Smoke** workflow runs the two `@securebank-smoke` browser scenarios against the QA Playground SecureBank demo: full-access sign-in and locked-account rejection. Choose Chrome, Firefox, or Edge when starting the workflow. It runs headlessly, retains raw workflow artifacts privately, and publishes only sanitized, attachment-free Allure output to GitHub Pages when dispatched from `master`. The Actions run summary shows configuration, status, scenario totals, feature/module breakdown, and pass percentage, including on failed runs.
 
-Before dispatching the workflow:
+Optional Actions repository variables can override the default public demo configuration:
 
-1. Define these Actions repository variables: `SALMON_SITE_URL`, `SALMON_BANK_USERNAME`, `SALMON_BANK_PASSWORD`, and `SALMON_BANK_LOCKED_USERNAME`. The demo site publicly lists the test accounts, so these values do not need to be secrets.
-2. In repository **Settings > Pages**, set the source to **GitHub Actions**.
-3. Merge the workflow to the default `master` branch. In **Actions > Smoke**, select `master` and choose **Run workflow**. Runs dispatched from another branch execute tests but do not publish a public report.
+- `SALMON_SITE_URL` (defaults to `https://qaplayground.com`)
+- `SALMON_BANK_USERNAME` (defaults to the public `standard_user` account)
+- `SALMON_BANK_PASSWORD` (defaults to the public demo password)
+- `SALMON_BANK_LOCKED_USERNAME` (defaults to the public `locked_user` account)
+
+These are public demo credentials, so repository variables are sufficient; secrets are not required. In repository **Settings > Pages**, set the source to **GitHub Actions**. The workflow must be merged to the default `master` branch before it can be manually dispatched from **Actions > Smoke**; runs dispatched from another branch run tests but do not publish a public report.
 
 For local runs, supply the same values through environment variables (the framework also accepts its usual `-Dsite.url=...` system-property overrides) and run:
 

@@ -2,6 +2,16 @@ name: Smoke
 
 on:
   workflow_dispatch:
+    inputs:
+      browser:
+        description: Browser to use for the SecureBank smoke scenarios
+        type: choice
+        required: true
+        default: chrome
+        options:
+          - chrome
+          - firefox
+          - edge
 
 permissions:
   contents: read
@@ -10,11 +20,11 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     env:
-      SALMON_SITE_URL: ${{ vars.SALMON_SITE_URL }}
-      SALMON_BANK_USERNAME: ${{ vars.SALMON_BANK_USERNAME }}
-      SALMON_BANK_PASSWORD: ${{ vars.SALMON_BANK_PASSWORD }}
-      SALMON_BANK_LOCKED_USERNAME: ${{ vars.SALMON_BANK_LOCKED_USERNAME }}
-      SALMON_BROWSER: chrome
+      SALMON_SITE_URL: ${{ vars.SALMON_SITE_URL || 'https://qaplayground.com' }}
+      SALMON_BANK_USERNAME: ${{ vars.SALMON_BANK_USERNAME || 'standard_user' }}
+      SALMON_BANK_PASSWORD: ${{ vars.SALMON_BANK_PASSWORD || 'bank_sauce' }}
+      SALMON_BANK_LOCKED_USERNAME: ${{ vars.SALMON_BANK_LOCKED_USERNAME || 'locked_user' }}
+      SALMON_BROWSER: ${{ inputs.browser }}
       SALMON_BROWSER_HEADLESS: "true"
     steps:
       - uses: actions/checkout@v7
@@ -25,10 +35,24 @@ jobs:
           cache: maven
       - name: Test Allure sanitizer
         run: python .github/scripts/test_sanitize_allure_report.py
+      - name: Test Smoke summary
+        run: python .github/scripts/test_write_smoke_summary.py
       - name: Verify framework tests
         run: bash ./mvnw --batch-mode clean verify
       - name: Run SecureBank scenarios
+        id: securebank-scenarios
         run: bash ./mvnw --batch-mode -Dtest=CucumberSuite -Dcucumber.filter.tags=@securebank-smoke test
+      - name: Write Smoke run summary
+        if: always()
+        env:
+          BROWSER: ${{ inputs.browser }}
+          SITE_URL: ${{ env.SALMON_SITE_URL }}
+          HEADLESS: ${{ env.SALMON_BROWSER_HEADLESS }}
+          JAVA_VERSION: "25"
+          JOB_STATUS: ${{ job.status }}
+          TEST_STEP_STATUS: ${{ steps.securebank-scenarios.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python .github/scripts/write_smoke_summary.py --results target/cucumber-report/cucumber.json
       - name: Upload raw test results
         if: always()
         uses: actions/upload-artifact@v6
@@ -75,3 +99,17 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Add Allure report link to run summary
+        if: always()
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          PUBLISH_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Allure Pages deployment"
+            if [ -n "$PAGE_URL" ]; then
+              echo "Report: [Open the sanitized Allure report]($PAGE_URL)"
+            else
+              echo "Deployment status: $PUBLISH_STATUS"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
