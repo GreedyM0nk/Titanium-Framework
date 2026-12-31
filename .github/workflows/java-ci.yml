@@ -57,7 +57,7 @@ jobs:
         with:
           node-version: 22.18.0
           cache: npm
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v7
         with:
           name: salmon-test-output-25
           path: target/test-output
@@ -67,10 +67,10 @@ jobs:
           npx allure generate target/test-output/allure-results --output target/allure-report --clean
       - name: Sanitize public report
         run: python .github/scripts/sanitize-allure-report.py target/allure-report target/public-allure-report
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: target/public-allure-report
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
