@@ -1,139 +1,128 @@
 package com.salmon.test.framework.helpers.utils;
 
-import com.google.common.base.CharMatcher;
 import com.salmon.test.enums.PermittedCharacters;
-import org.apache.commons.lang3.RandomStringUtils;
-import org.joda.time.DateTime;
-import org.joda.time.format.DateTimeFormat;
-import org.joda.time.format.DateTimeFormatter;
 
-import java.util.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class RandomGenerator {
+    private static final char[] LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray();
+    private static final char[] DIGITS = "0123456789".toCharArray();
 
-    /**Generates random Number.
-    @param length  length of random number to be generated
-    */
+    private RandomGenerator() {
+    }
+
     public static String randomInteger(Integer length) {
-        return RandomStringUtils.randomNumeric(length);
+        return randomFromCharacters(length, DIGITS);
     }
 
-    /**Generates random String.
-     @param length  length of random characters to be generated
-     */
     public static String randomString(Integer length) {
-        return RandomStringUtils.random(length, true, false);
+        return randomAlphabetic(length);
     }
 
-    /**Generates random alphanumeric String.
-     @param length  length of random alphanumeric characters to be generated
-     */
     public static String randomAlphanumeric(Integer length) {
-        return RandomStringUtils.randomAlphanumeric(length);
+        return randomFromCharacters(length, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".toCharArray());
     }
 
-    /**Generates random alphabetic String.
-     @param length  length of random alphabetic characters to be generated
-     */
     public static String randomAlphabetic(Integer length) {
-        return RandomStringUtils.randomAlphabetic(length);
+        return randomFromCharacters(length, LETTERS);
     }
 
-    /**Generates random emailaddress for @example.com domain  in lower case
-     @param length  length of random alphanumeric characters to be generated for the local part of email address
-     */
     public static String randomEmailAddress(Integer length) {
-        String email = randomAlphanumeric(length) + "@example.com";
-        return email.toLowerCase();
+        return (randomAlphanumeric(length) + "@example.com").toLowerCase(Locale.ROOT);
     }
 
-    /**Generates random gender in short text form "M" , "F" , "U"
-     M = Male , F = Female , U = Unspecified
-     */
     public static String randomGenderShortText() {
-        List<String> gender = new LinkedList<>();
-        gender.add("M");
-        gender.add("F");
-        gender.add("U");
-        Random rand = new Random();
-        int choice = rand.nextInt(gender.size());
-        String randomGenderString = gender.get(choice);
-        return randomGenderString;
+        return new String[]{"M", "F", "U"}[ThreadLocalRandom.current().nextInt(3)];
     }
 
-    /**Generates random gender in full text form
-     Male , Female , Unspecified
-     */
     public static String randomGenderFullText() {
-        List<String> gender = new LinkedList<>();
-        gender.add("Male");
-        gender.add("Female");
-        gender.add("Unspecified");
-        Random rand = new Random();
-        int choice = rand.nextInt(gender.size());
-        return gender.get(choice);
+        return new String[]{"Male", "Female", "Unspecified"}[ThreadLocalRandom.current().nextInt(3)];
     }
-
-    /**Generates random plus or minus
-     "-" , "+"
-     */
 
     public static String randomPlusOrMinus() {
-        List<String> item = new LinkedList<>();
-        item.add("-");
-        item.add("+");
-
-        Random rand = new Random();
-        int choice = rand.nextInt(item.size());
-        return  item.get(choice);
+        return ThreadLocalRandom.current().nextBoolean() ? "+" : "-";
     }
 
-
-    public static DateTime randomAdultsDOB() {
-        DateTime dateTime = new DateTime();
-        dateTime = dateTime.minusYears((int) (18 + (Math.random() * ((50 - 18) + 1))));
-        return dateTime.minusYears((int) (18 + (Math.random() * ((50 - 18) + 1))));
+    public static LocalDate randomAdultsDOB() {
+        return LocalDate.now().minusYears(18 + ThreadLocalRandom.current().nextInt(33));
     }
 
-    public static String formatDate(DateTime dateTime, String dateformat) {
-        DateTimeFormatter dateTimeFormatter = DateTimeFormat.forPattern(dateformat);
-        return dateTime.toString(dateTimeFormatter);
+    public static String formatDate(LocalDate date, String dateformat) {
+        return date.format(DateTimeFormatter.ofPattern(dateformat, Locale.ROOT));
     }
 
     public static DateTimeFormatter dateFormatterWithLocale(Locale locale) {
-        return DateTimeFormat.mediumDate().withLocale(locale);
+        return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
     }
 
     public static String dateWithNoLeadingZero(String dateWithLeadingZero) {
-        String dateWithNoLeadingZero;
-        dateWithNoLeadingZero = CharMatcher.is('0').trimLeadingFrom(dateWithLeadingZero);
-        return dateWithNoLeadingZero;
+        return dateWithLeadingZero.replaceFirst("^0+(?!$)", "");
     }
 
     public static String randomFutureFormattedDate(String dateformat) {
-        DateTimeFormatter dateTimeFormatter = DateTimeFormat.forPattern(dateformat);
-        DateTime dateTime = new DateTime();
-        final DateTime plusYears = dateTime.plusYears((int) (1 + Math.random() * (10 - 1)));
-        return plusYears.toString(dateTimeFormatter);
+        LocalDate date = LocalDate.now().plusYears(1 + ThreadLocalRandom.current().nextInt(9));
+        return formatDate(date, dateformat);
     }
 
     public static String randomAsciiCharacters(Integer characterAmount) {
-        return RandomStringUtils.random(characterAmount, 32, 127, false, false);
+        requireLength(characterAmount);
+        StringBuilder value = new StringBuilder(characterAmount);
+        for (int i = 0; i < characterAmount; i++) {
+            value.append((char) ThreadLocalRandom.current().nextInt(32, 127));
+        }
+        return value.toString();
     }
 
     public static String random(Integer length, PermittedCharacters permittedCharacters) {
-       String randomString = null;
-        if (PermittedCharacters.ALPHABETS.equals(permittedCharacters)) {
-            randomString = randomString(length);
-        } else if (PermittedCharacters.NUMERIC.equals(permittedCharacters)) {
-            randomString = randomInteger(length);
-        } else if (PermittedCharacters.ALPHANUMERIC.equals(permittedCharacters)) {
-            randomString = randomAlphanumeric(length);
-        } else if (PermittedCharacters.ANY_CHARACTERS.equals(permittedCharacters)) {
-            randomString = randomAsciiCharacters(length);
-        } else if (PermittedCharacters.ANY_CHARACTERS_SUPPORTS_MULTILINGUAL.equals(permittedCharacters)) {
-            randomString = randomAsciiCharacters(length);
+        if (permittedCharacters == null) {
+            throw new IllegalArgumentException("Permitted character set must not be null.");
         }
-        return randomString;
+        switch (permittedCharacters) {
+            case ALPHABETS:
+                return randomAlphabetic(length);
+            case NUMERIC:
+                return randomInteger(length);
+            case ALPHANUMERIC:
+                return randomAlphanumeric(length);
+            case ANY_CHARACTERS:
+                return randomAsciiCharacters(length);
+            case ANY_CHARACTERS_SUPPORTS_MULTILINGUAL:
+                return randomUnicodeCharacters(length);
+            default:
+                throw new IllegalArgumentException("Unsupported character set: " + permittedCharacters);
+        }
+    }
+
+    private static String randomFromCharacters(Integer length, char[] characters) {
+        requireLength(length);
+        StringBuilder value = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            value.append(characters[ThreadLocalRandom.current().nextInt(characters.length)]);
+        }
+        return value.toString();
+    }
+
+    private static String randomUnicodeCharacters(Integer length) {
+        requireLength(length);
+        StringBuilder value = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            int codePoint;
+            do {
+                codePoint = ThreadLocalRandom.current().nextInt(0x20, Character.MAX_CODE_POINT + 1);
+            } while (!Character.isDefined(codePoint)
+                    || (codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE));
+            value.appendCodePoint(codePoint);
+        }
+        return value.toString();
+    }
+
+    private static void requireLength(Integer length) {
+        if (length == null || length < 0) {
+            throw new IllegalArgumentException("Random string length must be zero or greater.");
+        }
     }
 }

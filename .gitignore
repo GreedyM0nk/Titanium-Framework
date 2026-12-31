@@ -1,3 +1,5 @@
-target
+/target/
+/allure-results/
+/node_modules/
 .idea/
 logs/

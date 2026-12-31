@@ -1,0 +1,7 @@
+{
+  "name": "salmon-framework-reporting",
+  "private": true,
+  "devDependencies": {
+    "allure": "3.34.1"
+  }
+}

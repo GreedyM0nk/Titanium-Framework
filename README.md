@@ -1,125 +1,57 @@
-# Titanium Test Automation Framework
+# Salmon Test Automation Framework
 
-This project is a template for Titanium's test automation framework, providing a structured and standard way to create automated test scripts for GUI and API level tests across Titanium projects.
+Salmon is a Java-based template for Cucumber BDD automation with Selenium WebDriver, REST Assured, and TestNG. The default build runs deterministic framework tests; application-under-test (AUT) examples are opt-in and require explicit target configuration.
 
----
+## Requirements
 
-## Tools and Libraries Used
-
-- **Cucumber-JVM**: BDD Framework
-- **Custom Page Object Pattern** and utility functions
-- **Selenium WebDriver**: Browser automation framework
-- **Java**: Programming language
-- **TestNG**: Java testing framework
-- **Maven**: Build tool
-- **Jenkins**: Continuous Integration
-- **Lombok**: Java utility API
-- **PicoContainer**: Dependency Injection
-- **Git** (optional): Version Control
-- **GitHub** (optional): Git repository hosted server
-- **IntelliJ or Eclipse**: Integrated Development Environment
-- **Hamcrest**: Matchers
-- **SLF4J**: Simple Logging Facade for Java
-- **Joda-Time**: Java Date-Time API
-- **SonarQube** (optional): Code quality and coverage
-- **DbUtils MySQL** (optional): Java Database utility API
-- **Rest-Assured** (optional): RESTful API framework
-
----
-
-## Contact Information
-
-**Overall Test & Test Management Support**  
-Souvik Dutta  
-Head of Testing  
-[souviktechnoindia@gmail.com](mailto:souviktechnoindia@gmail.com)
-
-**Test Automation Framework Support**  
-Souvik Dutta  
-Test Automation Architect  
-[souviktechnoindia@gmail.com](mailto:souviktechnoindia@gmail.com)
-
----
-
-## Framework Setup
-
-### Prerequisites
-
-- Java 7+
+- JDK 25 or newer (CI validates JDK 25)
 - Git
-- Maven
+- Maven Wrapper (`mvnw` / `mvnw.cmd`)
+- A supported browser (Chrome, Firefox, or Edge) for GUI scenarios
 
-### Getting Started
+Selenium Manager resolves the browser driver. No checked-in browser-driver binaries or machine-specific driver paths are required.
 
-1. **Clone the repository:**
-   ```sh
-   git clone https://github.com/titaniumtest/titaniumtest.git
-   ```
-
-2. **Configuration Steps:**
-   - Open `pom.xml`.
-   - Scroll to the Profile section.
-   - Choose the desired profile (e.g., `"dev"` for running locally).
-
----
-
-## Sample Profile Configuration
-
-```xml
-<profile>
-    <id>dev</id>
-    <activation>
-        <activeByDefault>true</activeByDefault>
-    </activation>
-    <properties>
-        <!-- Application under test -->
-        <site.url>https://rahulshettyacademy.com/locatorspractice/</site.url>
-
-        <!-- Service under test -->
-        <api.url>http://www.exampleapi.com</api.url>
-
-        <!-- AUT has default desired port -->
-        <site.port></site.port>
-
-        <!-- AUT has default base path -->
-        <site.basepath></site.basepath>
-
-        <!-- Platform to run e.g., linux64, mac32, win32, win64 -->
-        <platform>linux64</platform>
-
-        <!-- Desired browser to run e.g., firefox, chrome, iexplore -->
-        <browser>firefox</browser>
-
-        <!-- To run parallel test suites -->
-        <testToRun>**/*ATSuite.class</testToRun>
-    </properties>
-</profile>
-```
-
----
-
-## Running Tests
-
-To run tests, use Maven from the project root:
+## Build and tests
 
 ```sh
-mvn clean install
+bash ./mvnw clean verify
 ```
 
-Or specify a profile:
+On Windows, run `mvnw.cmd clean verify`.
+
+Run the Cucumber integration smoke scenario, which does not launch a browser or contact a third-party application:
 
 ```sh
-mvn clean install -P dev
+bash ./mvnw -Dtest=CucumberSuite -Dcucumber.filter.tags=@framework-smoke test
 ```
 
-Test results and reports will be available in the `target/surefire-reports` directory.
+On Windows, run `mvnw.cmd -Dtest=CucumberSuite "-Dcucumber.filter.tags=@framework-smoke" test`.
 
----
+The legacy AUT examples are tagged `@requires-aut` and do not run in the default build. Run them only when their target application and API are available:
 
-## Additional Notes
+```sh
+bash ./mvnw -Dtest=CucumberSuite "-Dcucumber.filter.tags=@gui or @api" -Dsite.url=https://your-app.example -Dapi.url=https://your-api.example -Dbrowser=chrome test
+```
 
-- Update the `pom.xml` dependencies and plugins as needed for your environment.
-- Refer to the documentation of each tool/library for advanced configuration.
+Configuration can also be supplied through `SALMON_SITE_URL`, `SALMON_API_URL`, and `SALMON_BROWSER`. System properties take precedence over environment variables, which take precedence over `src/main/resources/environment.properties`. Never commit credentials or secrets to that file.
 
----
+Supported browser values are `chrome`, `firefox`, and `edge`. WebDriver sessions are started only for `@gui` scenarios and are isolated by scenario thread. Failures are not ignored by Maven.
 
+## Reports and CI
+
+- Surefire XML/text reports: `target/surefire-reports`
+- Cucumber HTML/JSON: `target/cucumber-report`
+- Allure results: `target/allure-results`
+- GitHub Actions stores raw reports as workflow artifacts for 14 days.
+- Successful pushes to `main` publish a sanitized Allure report to GitHub Pages. Pages is public: the workflow removes attachment files and redacts common secret, URL, and personal-data fields before publishing. Do not put sensitive test data in scenario names or step text.
+
+The Cucumber runner is [CucumberSuite.java](src/test/java/com/salmon/test/CucumberSuite.java). Its sample AUT features are under [src/test/resources/features](src/test/resources/features); replace their target-specific steps and assertions for the application being tested.
+
+## Stack
+
+- Java 25 bytecode baseline and runtime
+- Maven, Cucumber-JVM, TestNG, PicoContainer
+- Selenium WebDriver and Selenium Manager
+- REST Assured
+- Allure Java adapter and Allure Report 3
+- GitHub Actions, GitHub Pages, and Qodana
